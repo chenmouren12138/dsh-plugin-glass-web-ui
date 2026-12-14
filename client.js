@@ -6,7 +6,7 @@ window.__ModuleLoader__.load({
     var useState = React.useState;
     var useEffect = React.useEffect;
 
-    var BUILD = 'v1.0.0';
+    var BUILD = 'v1.3.1';
     var STORE_KEY = 'dsh.glass-liquid.v4';
     var GAP = 48;
 
@@ -422,7 +422,6 @@ window.__ModuleLoader__.load({
       }
       if (!c2d) return null;
 
-      var LEVELS = 8;
       var QUIET_FRAMES = 3;
       var QUIET_EPS = 0.06;
       var SNAP_EPS = 0.5;
@@ -430,9 +429,43 @@ window.__ModuleLoader__.load({
       var LIT_RANGE = 21;
       var RETURN = 0.055;
 
+      /**
+       * Hard ceilings.
+       *
+       * Unbounded, a 3840x2160 window at density 8 would ask for ~230k dots and a
+       * ~74MB backing store — enough to lock the renderer up. The lattice is
+       * thinned instead of dropped, so the look survives on large displays.
+       */
+      var MAX_POINTS = 32000;
+      var MAX_CANVAS_PIXELS = 8e6;
+
       var width = 0;
       var height = 0;
-      var points = [];
+      var pixelW = 0;
+      var pixelH = 0;
+      var levels = 8;
+      var count = 0;
+      var latticeCols = 0;
+      var latticeRows = 0;
+      var stepPx = 0;
+      var latticeKey = '';
+      var fillKey = '';
+
+      // Flat typed storage: one allocation per lattice rebuild instead of tens of
+      // thousands of short-lived objects, which is what made the field stutter
+      // and spike the heap whenever a slider moved.
+      var px = null;
+      var py = null;
+      var baseX = null;
+      var baseY = null;
+      var vx = null;
+      var vy = null;
+      var visArr = null;
+      var levelArr = null;
+      var order = null;
+      var bucket = null;
+      var cursor = null;
+
       var fill = null;
       var frame = 0;
       var lastTs = 0;
@@ -440,21 +473,13 @@ window.__ModuleLoader__.load({
       var disposed = false;
       var pointer = { x: -1e6, y: -1e6 };
       var resizeTimer = 0;
+      var rectCache = null;
 
       var mq = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
       var reduced = !!(mq && mq.matches);
 
       function cfg() {
         return store.get();
-      }
-
-      function rebuildFill() {
-        if (!width) return;
-        var c = cfg();
-        var dots = dotAccents(c);
-        fill = c2d.createLinearGradient(0, 0, width, 0);
-        fill.addColorStop(0, rgba(dots.a1, 1));
-        fill.addColorStop(1, rgba(dots.a2, 1));
       }
 
       var retryTimer = 0;
@@ -480,71 +505,208 @@ window.__ModuleLoader__.load({
         }, 250);
       }
 
-      function build() {
-        var rect = canvas.getBoundingClientRect();
-        width = rect.width;
-        height = rect.height;
-        if (width < 2 || height < 2) {
-          retryLater();
-          return;
-        }
-        clearRetry();
-        retryCount = 0;
-        var dpr = clamp(window.devicePixelRatio || 1, 1, 2);
-        canvas.width = Math.round(width * dpr);
-        canvas.height = Math.round(height * dpr);
-        c2d.setTransform(dpr, 0, 0, dpr, 0, 0);
-
-        var sub = clamp(Math.round(cfg().sub), 1, 8);
-        // Dense lattices draw in fewer alpha batches: the loop cost dominates long
-        // before the quantisation difference is visible.
-        LEVELS = sub >= 6 ? 4 : 8;
-        var step = GAP / sub;
-        var vis = makeVignette(width, height);
-        points = [];
-        for (var y = step; y < height; y += step) {
-          for (var x = step; x < width; x += step) {
-            points.push({ x: x, y: y, bx: x, by: y, vx: 0, vy: 0, vis: vis(x, y), level: 0 });
-          }
-        }
-        rebuildFill();
-        paint();
+      function measure() {
+        rectCache = canvas.getBoundingClientRect();
+        return rectCache;
       }
 
+      /**
+       * Resize the backing store only when it actually has to change.
+       *
+       * Assigning `canvas.width` reallocates the whole pixel buffer (16MB at
+       * 1280x800 / dpr 2) and resets the drawing state, so doing it on every
+       * settings change was both the slider stutter and a memory spike.
+       */
+      function ensureSurface() {
+        var rect = measure();
+        var w = rect.width;
+        var h = rect.height;
+        if (w < 2 || h < 2) {
+          retryLater();
+          return false;
+        }
+
+        var dpr = clamp(window.devicePixelRatio || 1, 1, 2);
+        var budget = Math.sqrt(MAX_CANVAS_PIXELS / (w * h));
+        if (dpr > budget) dpr = Math.max(1, budget);
+
+        var pw = Math.round(w * dpr);
+        var ph = Math.round(h * dpr);
+        if (w === width && h === height && pw === pixelW && ph === pixelH) return false;
+
+        width = w;
+        height = h;
+        pixelW = pw;
+        pixelH = ph;
+        canvas.width = pw;
+        canvas.height = ph;
+        c2d.setTransform(dpr, 0, 0, dpr, 0, 0);
+        return true;
+      }
+
+      /**
+       * Rebuild the lattice only when its geometry inputs changed.
+       */
+      function ensureLattice() {
+        var c = cfg();
+        var sub = clamp(Math.round(c.sub), 1, 8);
+        var wantLevels = sub >= 6 ? 4 : 8;
+        var step = GAP / sub;
+
+        var cols = Math.max(1, Math.floor(width / step));
+        var rows = Math.max(1, Math.floor(height / step));
+        if (cols * rows > MAX_POINTS) {
+          var scale = Math.sqrt((cols * rows) / MAX_POINTS);
+          step *= scale;
+          cols = Math.max(1, Math.floor(width / step));
+          rows = Math.max(1, Math.floor(height / step));
+        }
+
+        var key = cols + 'x' + rows + '@' + step.toFixed(3) + '/' + wantLevels;
+        if (key === latticeKey) return false;
+        latticeKey = key;
+        levels = wantLevels;
+        latticeCols = cols;
+        latticeRows = rows;
+        stepPx = step;
+
+        var n = cols * rows;
+        px = new Float32Array(n);
+        py = new Float32Array(n);
+        baseX = new Float32Array(n);
+        baseY = new Float32Array(n);
+        vx = new Float32Array(n);
+        vy = new Float32Array(n);
+        visArr = new Float32Array(n);
+        levelArr = new Uint8Array(n);
+        order = new Int32Array(n);
+        bucket = new Int32Array(levels + 1);
+        cursor = new Int32Array(levels + 1);
+
+        var vis = makeVignette(width, height);
+        var k = 0;
+        for (var j = 0; j < rows; j += 1) {
+          var y = (j + 1) * step;
+          for (var i = 0; i < cols; i += 1) {
+            var x = (i + 1) * step;
+            px[k] = x;
+            py[k] = y;
+            baseX[k] = x;
+            baseY[k] = y;
+            visArr[k] = vis(x, y);
+            k += 1;
+          }
+        }
+        count = k;
+        return true;
+      }
+
+      /** The gradient only needs rebuilding when the palette or theme changes. */
+      function refreshFill() {
+        if (!width) return;
+        var c = cfg();
+        var key = c.accent + '|' + c.accent2 + '|' + (isLightTheme() ? 'l' : 'd');
+        if (fill && key === fillKey) return;
+        fillKey = key;
+        var dots = dotAccents(c);
+        fill = c2d.createLinearGradient(0, 0, width, 0);
+        fill.addColorStop(0, rgba(dots.a1, 1));
+        fill.addColorStop(1, rgba(dots.a2, 1));
+      }
+
+      /** Alpha bucket for one dot, from its current displacement. */
+      function levelOf(i, base) {
+        var dx = px[i] - baseX[i];
+        var dy = py[i] - baseY[i];
+        var disp = Math.sqrt(dx * dx + dy * dy);
+        var boost = disp > LIT_DEAD ? Math.min((disp - LIT_DEAD) / LIT_RANGE, 1) : 0;
+        var a = clamp01(visArr[i] * base * (1 + 1.15 * boost));
+        return Math.min(levels - 1, (a * levels) | 0);
+      }
+
+      /**
+       * Repaint the field.
+       *
+       * A dirty-rect variant was tried and reverted: a displaced dot can land
+       * outside the rectangle that was cleared for it, which leaves trails. Until
+       * that bookkeeping is airtight, correctness wins — the frame is cheap enough
+       * now that the specular no longer repaints the viewport.
+       */
       function paint() {
         if (!width || disposed) return;
         c2d.clearRect(0, 0, width, height);
-        if (!fill) return;
+        if (!fill || count === 0) return;
         c2d.fillStyle = fill;
+
         var c = cfg();
         var f = themeFactors();
         var dot = c.dotSize * f.dotSize;
         var base = clamp01(c.dotAlpha) * f.dot;
-        var total = points.length;
         var i;
-        for (i = 0; i < total; i += 1) {
-          var pt = points[i];
-          var dx = pt.x - pt.bx;
-          var dy = pt.y - pt.by;
-          var disp = Math.sqrt(dx * dx + dy * dy);
-          var boost = disp > LIT_DEAD ? Math.min((disp - LIT_DEAD) / LIT_RANGE, 1) : 0;
-          var a = clamp(pt.vis * base * (1 + 1.15 * boost), 0, 1);
-          pt.level = Math.min(LEVELS - 1, (a * LEVELS) | 0);
+        var L;
+
+        for (i = 0; i < levels; i += 1) cursor[i] = 0;
+        for (i = 0; i < count; i += 1) {
+          L = levelOf(i, base);
+          levelArr[i] = L;
+          cursor[L] += 1;
         }
-        for (var level = 0; level < LEVELS; level += 1) {
-          c2d.globalAlpha = (level + 0.5) / LEVELS;
+
+        var running = 0;
+        for (i = 0; i < levels; i += 1) {
+          bucket[i] = running;
+          running += cursor[i];
+          cursor[i] = bucket[i];
+        }
+        bucket[levels] = running;
+
+        for (i = 0; i < count; i += 1) {
+          L = levelArr[i];
+          order[cursor[L]] = i;
+          cursor[L] += 1;
+        }
+
+        for (i = 0; i < levels; i += 1) {
+          var from = bucket[i];
+          var to = i + 1 < levels ? bucket[i + 1] : running;
+          if (from >= to) continue;
+          c2d.globalAlpha = (i + 0.5) / levels;
           c2d.beginPath();
-          var drew = false;
-          for (i = 0; i < total; i += 1) {
-            var q = points[i];
-            if (q.level === level) {
-              c2d.rect(q.x - dot, q.y - dot, dot * 2, dot * 2);
-              drew = true;
-            }
+          for (var k = from; k < to; k += 1) {
+            var idx = order[k];
+            c2d.rect(px[idx] - dot, py[idx] - dot, dot * 2, dot * 2);
           }
-          if (drew) c2d.fill();
+          c2d.fill();
         }
         c2d.globalAlpha = 1;
+      }
+
+      function build() {
+        if (disposed) return;
+        var resized = ensureSurface();
+        if (!width) return;
+        clearRetry();
+        retryCount = 0;
+        if (resized) {
+          // A new backing store invalidates the cached geometry key.
+          latticeKey = '';
+          fillKey = '';
+        }
+        ensureLattice();
+        refreshFill();
+        paint();
+      }
+
+      /** Settings changed: only rebuild what that setting actually affects. */
+      function onConfig() {
+        if (!width) {
+          build();
+          return;
+        }
+        var rebuilt = ensureLattice();
+        refreshFill();
+        paint();
+        if (rebuilt) lastTs = 0;
       }
 
       function step(ts) {
@@ -557,27 +719,30 @@ window.__ModuleLoader__.load({
         var radius = c.radius;
         var r2 = radius * radius;
         var damp = Math.pow(c.damping, f);
-        var total = points.length;
+        var push = c.push;
+        var theme = themeFactors();
+        var dot = c.dotSize * theme.dotSize;
         var maxOffset = 0;
+        var i;
 
-        for (var i = 0; i < total; i += 1) {
-          var pt = points[i];
-          var ox = pointer.x - pt.x;
-          var oy = pointer.y - pt.y;
+        for (i = 0; i < count; i += 1) {
+          var ox = pointer.x - px[i];
+          var oy = pointer.y - py[i];
           var d2 = ox * ox + oy * oy;
           if (d2 < r2) {
             var d = Math.sqrt(d2) || 1;
-            var force = (1 - d / radius) * c.push * f;
-            pt.vx -= (ox / d) * force;
-            pt.vy -= (oy / d) * force;
+            var force = (1 - d / radius) * push * f;
+            vx[i] -= (ox / d) * force;
+            vy[i] -= (oy / d) * force;
           }
-          pt.vx += (pt.bx - pt.x) * RETURN * f;
-          pt.vy += (pt.by - pt.y) * RETURN * f;
-          pt.vx *= damp;
-          pt.vy *= damp;
-          pt.x += pt.vx * f;
-          pt.y += pt.vy * f;
-          var off = Math.abs(pt.x - pt.bx) + Math.abs(pt.y - pt.by);
+          vx[i] += (baseX[i] - px[i]) * RETURN * f;
+          vy[i] += (baseY[i] - py[i]) * RETURN * f;
+          vx[i] *= damp;
+          vy[i] *= damp;
+          px[i] += vx[i] * f;
+          py[i] += vy[i] * f;
+
+          var off = Math.abs(px[i] - baseX[i]) + Math.abs(py[i] - baseY[i]);
           if (off > maxOffset) maxOffset = off;
         }
 
@@ -589,13 +754,13 @@ window.__ModuleLoader__.load({
         if (quiet >= QUIET_FRAMES) {
           quiet = 0;
           if (maxOffset < SNAP_EPS) {
-            for (var j = 0; j < total; j += 1) {
-              var s = points[j];
-              s.x = s.bx;
-              s.y = s.by;
-              s.vx = 0;
-              s.vy = 0;
+            for (var j = 0; j < count; j += 1) {
+              px[j] = baseX[j];
+              py[j] = baseY[j];
+              vx[j] = 0;
+              vy[j] = 0;
             }
+            // Repaint so the snapped lattice is exact.
             paint();
           }
           lastTs = 0;
@@ -603,7 +768,6 @@ window.__ModuleLoader__.load({
         }
         schedule();
       }
-
       function schedule() {
         if (disposed || reduced || frame) return;
         if (document.hidden) return;
@@ -613,7 +777,9 @@ window.__ModuleLoader__.load({
 
       function onMove(ev) {
         if (reduced) return;
-        var rect = canvas.getBoundingClientRect();
+        // The layer is fixed to the viewport, so the rect is cached: reading it on
+        // every pointermove forced a layout on a 120Hz input stream.
+        var rect = rectCache || measure();
         pointer.x = ev.clientX - rect.left;
         pointer.y = ev.clientY - rect.top;
         schedule();
@@ -646,20 +812,17 @@ window.__ModuleLoader__.load({
         if (reduced) {
           if (frame) window.cancelAnimationFrame(frame);
           frame = 0;
-          for (var i = 0; i < points.length; i += 1) {
-            var p = points[i];
-            p.x = p.bx;
-            p.y = p.by;
-            p.vx = 0;
-            p.vy = 0;
+          for (var i = 0; i < count; i += 1) {
+            px[i] = baseX[i];
+            py[i] = baseY[i];
+            vx[i] = 0;
+            vy[i] = 0;
           }
           paint();
         }
       }
 
-      var offStore = store.subscribe(function () {
-        build();
-      });
+      var offStore = store.subscribe(onConfig);
 
       function onLoadRetry() {
         build();
@@ -712,6 +875,8 @@ window.__ModuleLoader__.load({
           if (mq.removeEventListener) mq.removeEventListener('change', onMotion);
           else if (mq.removeListener) mq.removeListener(onMotion);
         }
+        px = py = baseX = baseY = vx = vy = visArr = levelArr = order = bucket = cursor = null;
+        fill = null;
       };
     }
 
@@ -779,12 +944,36 @@ window.__ModuleLoader__.load({
       paint();
       var offStore = store.subscribe(paint);
 
+      // Pointer-following specular.
+      //
+      // Moving `--mx` / `--my` re-evaluates the radial gradient, which repaints the
+      // whole viewport. Doing that per pointer event — a 120Hz trackpad sends well
+      // over a hundred per second — starved the frame budget and made the particle
+      // field feel sluggish, so the write is coalesced to one per animation frame
+      // and skipped for sub-pixel movement or a dimmed highlight.
+      var specFrame = 0;
+      var specX = 0;
+      var specY = 0;
+      var specLastX = -1e6;
+      var specLastY = -1e6;
+
+      function flushSpec() {
+        specFrame = 0;
+        if (!spec || !spec.style) return;
+        if (Math.abs(specX - specLastX) < 2 && Math.abs(specY - specLastY) < 2) return;
+        specLastX = specX;
+        specLastY = specY;
+        // Compositor-only: no gradient re-evaluation, no viewport repaint.
+        spec.style.transform =
+          'translate3d(calc(' + specX.toFixed(1) + 'px - 28vmax),calc(' + specY.toFixed(1) + 'px - 28vmax),0)';
+      }
+
       function onMove(ev) {
-        if (!root.style) return;
-        var w = window.innerWidth || 1;
-        var hh = window.innerHeight || 1;
-        root.style.setProperty('--mx', clamp(ev.clientX / w, 0, 1) * 100 + '%');
-        root.style.setProperty('--my', clamp(ev.clientY / hh, 0, 1) * 100 + '%');
+        if (clamp01(store.get().specular) <= 0.001) return;
+        specX = ev.clientX;
+        specY = ev.clientY;
+        if (specFrame) return;
+        specFrame = window.requestAnimationFrame(flushSpec);
       }
       window.addEventListener('pointermove', onMove, { passive: true });
 
@@ -795,6 +984,8 @@ window.__ModuleLoader__.load({
         destroy: function () {
           offStore();
           window.removeEventListener('pointermove', onMove);
+          if (specFrame) window.cancelAnimationFrame(specFrame);
+          specFrame = 0;
           if (particles) particles();
         },
       };
@@ -820,10 +1011,18 @@ window.__ModuleLoader__.load({
       '100%{transform:translate3d(-2vmax,3vmax,0) scale(0.97)}}',
       '@media (prefers-reduced-motion:reduce){.gl-orb{animation:none}}',
       '.gl-grid{position:absolute;inset:0;background-size:48px 48px}',
-      '.gl-specular{position:absolute;inset:0;',
-      'background:radial-gradient(46vmax 46vmax at var(--mx) var(--my),',
-      'rgba(255,255,255,var(--gl-spec)) 0%,transparent 60%)}',
-      '.gl-canvas{position:absolute;inset:0;width:100%;height:100%;display:block}',
+      // Each moving surface gets its own compositor layer: repainting the canvas
+      // would otherwise re-rasterise the whole layer, orbs and specular included.
+      // A fixed-size glow moved by `transform`: a gradient anchored on --mx/--my
+      // re-rasterised the whole viewport on every pointer frame. Translating a
+      // composited layer costs no pixels at all. 56vmax keeps the same visible
+      // radius (28vmax) as the old 46vmax gradient fading at 60%.
+      '.gl-specular{position:absolute;left:0;top:0;width:56vmax;height:56vmax;',
+      'will-change:transform;transform:translate3d(-100vmax,-100vmax,0);',
+      'background:radial-gradient(circle closest-side,rgba(255,255,255,var(--gl-spec)) 0%,',
+      'transparent 100%)}',
+      '.gl-canvas{position:absolute;inset:0;width:100%;height:100%;display:block;',
+      'will-change:transform;transform:translateZ(0)}',
 
       // ── settings page ────────────────────────────────────────────────────────
       // Matches the shell's own settings sections (plugin inventory / plugin
@@ -904,12 +1103,6 @@ window.__ModuleLoader__.load({
       'transition:transform .12s ease}',
       '.gl-switch[aria-checked="false"] .gl-knob{background:var(--dsw-alias-switch-thumb)}',
       '.gl-switch[aria-checked="true"] .gl-knob{transform:translate(16px)}',
-
-
-      'color:var(--dsw-alias-label-secondary);',
-      'border:.5px solid var(--dsw-alias-border-l4);',
-      'border-radius:var(--dsw-radius-md);background:var(--dsw-alias-bg-layer-2);',
-      'transition:background-color .12s ease}',
 
       '.gl-foot{display:flex;align-items:center;gap:12px;',
       'border-top:.5px solid var(--dsw-alias-border-l2);padding-top:14px}',
@@ -1314,11 +1507,27 @@ window.__ModuleLoader__.load({
       return '';
     }
 
+    /**
+     * Every surface the translucency slider rewrites.
+     *
+     * These are the backgrounds the shell actually paints: the base app surface,
+     * the three raised layers, popovers, the module-platform strip (the tab bar
+     * of the right sidebar and of other docked panels) and the document-preview
+     * canvas. Mask, skeleton and selection tokens are deliberately excluded —
+     * they carry legibility or state meaning rather than decoration, so fading
+     * them would hurt the UI instead of unifying it.
+     *
+     * A token the active theme does not define resolves to an empty string and is
+     * skipped, so this list can safely name more than the official catalogue.
+     */
     var SURFACE_TOKENS = [
       '--dsw-alias-bg-base',
       '--dsw-alias-bg-layer-1',
       '--dsw-alias-bg-layer-2',
+      '--dsw-alias-bg-layer-3',
       '--dsw-alias-bg-overlay',
+      '--dsw-alias-bg-module-platform',
+      '--dsw-alias-bg-document-preview',
     ];
 
     function installSurfaceTokens(ctx, store) {

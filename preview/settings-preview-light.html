@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="zh-CN" data-scheme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>液态玻璃 · 设置预览</title>
+<style>
+:root{
+  --dsw-alias-bg-base:#1b1b1c;
+  --dsw-alias-bg-layer-1:#232324;
+  --dsw-alias-bg-layer-2:#2a2a2c;
+  --dsw-alias-bg-layer-3:#333336;
+  --dsw-alias-label-primary:#f5f6fa;
+  --dsw-alias-label-secondary:#b9bcc6;
+  --dsw-alias-label-tertiary:#8b8f9c;
+  --dsw-alias-label-primary-foreground:#ffffff;
+  --dsw-alias-switch-thumb:#ffffff;
+  --dsw-alias-border-l2:#2f2f33;
+  --dsw-alias-border-l3:#3a3a3f;
+  --dsw-alias-border-l4:#45454b;
+  --dsw-alias-brand-primary:#4d6bfe;
+  --dsw-alias-state-business-primary:#4d6bfe;
+  --dsw-radius-sm:6px;
+  --dsw-radius-md:8px;
+  --dsw-radius-lg:12px;
+  --dsw-focus-ring-width:2px;
+}
+html[data-scheme="light"]{
+  --dsw-alias-bg-base:#ffffff;
+  --dsw-alias-bg-layer-1:#f5f5f7;
+  --dsw-alias-bg-layer-2:#eceef2;
+  --dsw-alias-bg-layer-3:#e3e6ec;
+  --dsw-alias-label-primary:#0f1115;
+  --dsw-alias-label-secondary:#4a4f5a;
+  --dsw-alias-label-tertiary:#6b7280;
+  --dsw-alias-label-primary-foreground:#ffffff;
+  --dsw-alias-switch-thumb:#ffffff;
+  --dsw-alias-border-l2:#e5e7eb;
+  --dsw-alias-border-l3:#d6d9df;
+  --dsw-alias-border-l4:#c6cad2;
+  --dsw-alias-brand-primary:#3355e6;
+  --dsw-alias-state-business-primary:#3355e6;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--dsw-alias-bg-base);color:var(--dsw-alias-label-primary);
+  font:14px/20px system-ui,-apple-system,"Segoe UI","Microsoft YaHei",sans-serif}
+.wrap{padding:20px 24px 32px}
+.gl-settings{display:flex;flex-direction:column;gap:14px;width:100%;max-width:760px;color:var(--dsw-alias-label-primary)}.gl-lead{margin:0;font-size:12px;line-height:18px;color:var(--dsw-alias-label-tertiary);text-wrap:pretty}.gl-preview{border-radius:var(--dsw-radius-md);overflow:hidden;border:.5px solid var(--dsw-alias-border-l2)}.gl-preview-canvas{height:64px;background-color:var(--dsw-alias-bg-base)}.gl-preview-meta{display:flex;justify-content:space-between;gap:10px;padding:8px 12px;font-size:12px;line-height:18px;color:var(--dsw-alias-label-tertiary);border-top:.5px solid var(--dsw-alias-border-l2)}.gl-card{display:flex;flex-direction:column;gap:10px}.gl-card+.gl-card{border-top:.5px solid var(--dsw-alias-border-l2);padding-top:14px}.gl-card-head{display:flex;flex-direction:column;gap:2px}.gl-card-title{margin:0;font-size:14px;font-weight:500;line-height:22px;color:var(--dsw-alias-label-primary)}.gl-card-hint{margin:0;font-size:12px;line-height:18px;color:var(--dsw-alias-label-tertiary);text-wrap:pretty}.gl-card-rows{display:flex;flex-direction:column}.gl-row{display:flex;flex-direction:column;gap:8px;padding:12px 2px;border-bottom:.5px solid var(--dsw-alias-border-l2)}.gl-row:last-child{border-bottom:0}.gl-row-inline{flex-direction:row;align-items:center;justify-content:space-between;gap:16px}.gl-row-head{display:flex;align-items:baseline;justify-content:space-between;gap:12px}.gl-label{font-size:14px;font-weight:500;line-height:20px;color:var(--dsw-alias-label-primary)}.gl-value{font-variant-numeric:tabular-nums;font-size:12px;line-height:18px;color:var(--dsw-alias-label-tertiary);flex:none}.gl-range{width:100%;height:24px;margin:0;cursor:pointer;accent-color:var(--dsw-alias-brand-primary)}.gl-range:focus-visible,.gl-color:focus-visible,.gl-btn:focus-visible{outline:var(--dsw-focus-ring-width) solidvar(--dsw-focus-ring-color,var(--dsw-alias-state-business-primary));outline-offset:2px}.gl-row-colors{gap:10px}.gl-colors{display:flex;align-items:flex-start;gap:16px;flex-wrap:wrap}.gl-color-field{display:flex;flex-direction:column;gap:6px;min-width:0}.gl-color-label{font-size:12px;line-height:18px;color:var(--dsw-alias-label-tertiary)}.gl-color-hex{font:12px/18px ui-monospace,SFMono-Regular,monospace;color:var(--dsw-alias-label-tertiary)}.gl-color-row{display:flex;align-items:center;gap:10px}.gl-color{width:48px;height:28px;padding:0;flex:none;cursor:pointer;border:.5px solid var(--dsw-alias-border-l3);border-radius:var(--dsw-radius-sm);background:transparent}.gl-hex{font:12px/18px ui-monospace,SFMono-Regular,monospace;color:var(--dsw-alias-label-tertiary)}.gl-switch{box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;width:36px;height:24px;padding:0;border:0;border-radius:999px;background:0 0;cursor:pointer}.gl-switch:disabled{cursor:default;opacity:.5}.gl-switch:focus-visible{outline:var(--dsw-focus-ring-width) solidvar(--dsw-focus-ring-color,var(--dsw-alias-state-business-primary));outline-offset:2px}.gl-track{position:relative;display:block;width:36px;height:20px;border-radius:999px;background:var(--dsw-alias-border-l3);transition:background-color .12s ease}.gl-switch[aria-checked="true"] .gl-track{background:var(--dsw-alias-brand-primary)}.gl-knob{position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:var(--dsw-alias-label-primary-foreground);transition:transform .12s ease}.gl-switch[aria-checked="false"] .gl-knob{background:var(--dsw-alias-switch-thumb)}.gl-switch[aria-checked="true"] .gl-knob{transform:translate(16px)}color:var(--dsw-alias-label-secondary);border:.5px solid var(--dsw-alias-border-l4);border-radius:var(--dsw-radius-md);background:var(--dsw-alias-bg-layer-2);transition:background-color .12s ease}.gl-foot{display:flex;align-items:center;gap:12px;border-top:.5px solid var(--dsw-alias-border-l2);padding-top:14px}.gl-btn{height:28px;padding:0 10px;cursor:pointer;font:inherit;font-size:12.5px;color:var(--dsw-alias-label-secondary);border:.5px solid var(--dsw-alias-border-l4);border-radius:var(--dsw-radius-md);background:var(--dsw-alias-bg-layer-2);transition:background-color .12s ease}.gl-btn:hover{background:var(--dsw-alias-bg-layer-3)}.gl-toast{flex:1;min-width:0;font-size:12px;line-height:18px;color:var(--dsw-alias-label-tertiary)}.gl-build{font:12px/18px ui-monospace,SFMono-Regular,monospace;color:var(--dsw-alias-label-tertiary)}@media (prefers-reduced-motion:reduce){.gl-switch,.gl-knob,.gl-btn{transition:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<div class="gl-settings">
+  <p class="gl-lead">液态玻璃层覆盖整个界面，点击穿透、不影响操作。以下改动实时生效并保存在本机。</p>
+  <div class="gl-preview"><div class="gl-preview-canvas"></div><div class="gl-preview-meta"><span>实时预览</span><span>氛围 30% · 网格 10%</span></div></div>
+  <section class="gl-card" aria-labelledby="g-液态玻璃"><div class="gl-card-head"><h3 class="gl-card-title" id="g-液态玻璃">液态玻璃</h3><p class="gl-card-hint">整体色调与网格纹理。改动实时生效。</p></div><div class="gl-card-rows"><div class="gl-row gl-row-colors"><div class="gl-colors" role="group" aria-label="配色"><div class="gl-color-field"><label class="gl-color-label">主色</label><input class="gl-color" type="color" value="#8f7bff" aria-label="主色"><span class="gl-color-hex">#8F7BFF</span></div><div class="gl-color-field"><label class="gl-color-label">辅助色</label><input class="gl-color" type="color" value="#5fd4e6" aria-label="辅助色"><span class="gl-color-hex">#5FD4E6</span></div><div class="gl-color-field"><label class="gl-color-label">第三色</label><input class="gl-color" type="color" value="#ff9fb8" aria-label="第三色"><span class="gl-color-hex">#FF9FB8</span></div></div></div><div class="gl-row"><div class="gl-row-head"><label class="gl-label">氛围强度</label><span class="gl-value">0.30</span></div><input class="gl-range" type="range" min="0" max="1" step="0.01" value="0.5" aria-label="氛围强度"></div><div class="gl-row"><div class="gl-row-head"><label class="gl-label">网格纹理</label><span class="gl-value">0.10</span></div><input class="gl-range" type="range" min="0" max="1" step="0.01" value="0.5" aria-label="网格纹理"></div><div class="gl-row"><div class="gl-row-head"><label class="gl-label">指针追光</label><span class="gl-value">0.18</span></div><input class="gl-range" type="range" min="0" max="1" step="0.01" value="0.5" aria-label="指针追光"></div><div class="gl-row"><div class="gl-row-head"><label class="gl-label">光球周期</label><span class="gl-value">26s</span></div><input class="gl-range" type="range" min="0" max="1" step="0.01" value="0.5" aria-label="光球周期"></div></div></section>
+<section class="gl-card" aria-labelledby="g-标题栏"><div class="gl-card-head"><h3 class="gl-card-title" id="g-标题栏">标题栏</h3><p class="gl-card-hint">右上角窗口按钮由系统绘制，无法被页面覆盖；开启后让标题栏底色跟随玻璃。</p><p class="gl-card-hint">说明：右上角的 ─ □ ✕ 由 Windows 原生绘制，插件无法改变它们的颜色。这里只影响页面内那条标题栏底色。</p></div><div class="gl-card-rows"><div class="gl-row gl-row-inline"><label class="gl-label">同步标题栏配色</label><button class="gl-switch" type="button" role="switch" aria-checked="true" aria-label="同步标题栏配色"><span class="gl-track" aria-hidden="true"><i class="gl-knob"></i></span></button></div></div></section>
+<section class="gl-card" aria-labelledby="g-面板半透明"><div class="gl-card-head"><h3 class="gl-card-title" id="g-面板半透明">面板半透明</h3><p class="gl-card-hint">把界面表面的主题 token 调成半透明。0 = 保持宿主原样。</p></div><div class="gl-card-rows"><div class="gl-row"><div class="gl-row-head"><label class="gl-label">表面透明度</label><span class="gl-value">0.00</span></div><input class="gl-range" type="range" min="0" max="1" step="0.01" value="0.5" aria-label="表面透明度"></div></div></section>
+<section class="gl-card" aria-labelledby="g-粒子波动"><div class="gl-card-head"><h3 class="gl-card-title" id="g-粒子波动">粒子波动</h3><p class="gl-card-hint">网格交点上的点阵：指针靠近时被推开、变亮，移开后弹回。</p></div><div class="gl-card-rows"><div class="gl-row"><div class="gl-row-head"><label class="gl-label">密度</label><span class="gl-value">3x</span></div><input class="gl-range" type="range" min="0" max="1" step="0.01" value="0.5" aria-label="密度"></div><div class="gl-row"><div class="gl-row-head"><label class="gl-label">点大小</label><span class="gl-value">1.0px</span></div><input class="gl-range" type="range" min="0" max="1" step="0.01" value="0.5" aria-label="点大小"></div><div class="gl-row"><div class="gl-row-head"><label class="gl-label">不透明度</label><span class="gl-value">0.45</span></div><input class="gl-range" type="range" min="0" max="1" step="0.01" value="0.5" aria-label="不透明度"></div><div class="gl-row"><div class="gl-row-head"><label class="gl-label">拨动半径</label><span class="gl-value">150px</span></div><input class="gl-range" type="range" min="0" max="1" step="0.01" value="0.5" aria-label="拨动半径"></div><div class="gl-row"><div class="gl-row-head"><label class="gl-label">推力</label><span class="gl-value">2.5</span></div><input class="gl-range" type="range" min="0" max="1" step="0.01" value="0.5" aria-label="推力"></div><div class="gl-row"><div class="gl-row-head"><label class="gl-label">阻尼</label><span class="gl-value">0.98</span></div><input class="gl-range" type="range" min="0" max="1" step="0.01" value="0.5" aria-label="阻尼"></div><div class="gl-row gl-row-inline"><label class="gl-label">响应指针</label><button class="gl-switch" type="button" role="switch" aria-checked="true" aria-label="响应指针"><span class="gl-track" aria-hidden="true"><i class="gl-knob"></i></span></button></div></div></section>
+  <div class="gl-foot"><button class="gl-btn">恢复默认</button><span class="gl-toast" role="status"></span><span class="gl-build">v1.3.1</span></div>
+</div>
+</div>
+</body>
+</html>

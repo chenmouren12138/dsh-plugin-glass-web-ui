@@ -1,10 +1,10 @@
 {
   "name": "@local/glass-liquid",
-  "version": "1.0.0",
+  "version": "1.3.1",
   "description": "Liquid-glass particle field for the DeepSeek Harness Web UI: an atmosphere layer over the whole app (multi-colour light pools, drifting orbs, grid, pointer specular) plus a pushable particle lattice on the grid intersections, and optional translucent shell surfaces through the official theme.overrideTokens API.",
   "private": true,
   "type": "module",
-  "license": "MIT",
+  "license": "Unlicense",
   "icon": "./icon.svg",
   "exports": {
     ".": "./index.js",
@@ -42,13 +42,13 @@
       ]
     }
   },
-  "homepage": "https://github.com/<your-name>/dsh-glass-liquid",
+  "homepage": "https://github.com/chenmouren12138/dsh-plugin-glass-web-ui",
   "repository": {
     "type": "git",
-    "url": "https://github.com/<your-name>/dsh-glass-liquid.git"
+    "url": "https://github.com/chenmouren12138/dsh-plugin-glass-web-ui.git"
   },
   "bugs": {
-    "url": "https://github.com/<your-name>/dsh-glass-liquid/issues"
+    "url": "https://github.com/chenmouren12138/dsh-plugin-glass-web-ui/issues"
   },
   "scripts": {
     "test": "node tests/run.mjs"

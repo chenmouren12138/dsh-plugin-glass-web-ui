@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>玻璃层 · 深色 / 浅色适配</title>
+<style>
+  body{margin:0;background:#101012;color:#e8eaee;font:14px/20px system-ui,-apple-system,"Segoe UI","Microsoft YaHei",sans-serif}
+  .wrap{display:flex;flex-wrap:wrap;gap:24px;justify-content:center;padding:24px}
+  .panel{margin:0;display:flex;flex-direction:column;gap:8px}
+  figcaption{font-size:12px;color:#9aa0ab}
+  .stage{position:relative;border-radius:12px;overflow:hidden;border:1px solid #2a2c30}
+  .base{position:absolute;inset:0}
+  .base.dark{background:#1b1b1c}
+  .base.light{background:#ffffff}
+  .orbs,.wash,.grid,.ui{position:absolute;inset:0}
+  .orb{position:absolute;width:70%;height:70%;border-radius:50%;filter:blur(28px)}
+  .orb:nth-child(1){left:-12%;top:-6%}
+  .orb:nth-child(2){right:-10%;top:4%}
+  .orb:nth-child(3){left:22%;bottom:-16%}
+  .grid{opacity:.9}
+  .ui{display:flex}
+  .ui aside{width:26%;background:#232324}
+  .ui.light aside{background:#f4f5f7}
+  .ui main{flex:1;padding:28px 22px;display:flex;flex-direction:column;gap:14px}
+  .line{height:12px;border-radius:6px;background:#2c2d31}
+  .ui.light .line{background:#e6e8ec}
+  .w60{width:60%}.w90{width:90%}.w75{width:75%}
+  .card{height:120px;border-radius:10px;background:#242528}
+  .ui.light .card{background:#f2f3f6;border:1px solid #e3e6ea}
+</style>
+</head>
+<body>
+<div class="wrap">
+  
+  <figure class="panel">
+    <figcaption>深色主题 · 默认外观</figcaption>
+    <div class="stage" style="width:420px;height:300px">
+      <div class="base dark"></div>
+      <div class="orbs" style="opacity:0.405">
+        <i class="orb" style="background:radial-gradient(circle at 50% 50%,rgba(143,123,255,0.15) 0%,rgba(143,123,255,0.048) 42%,transparent 72%)"></i><i class="orb" style="background:radial-gradient(circle at 50% 50%,rgba(95,212,230,0.126) 0%,rgba(95,212,230,0.039) 44%,transparent 74%)"></i><i class="orb" style="background:radial-gradient(circle at 50% 50%,rgba(255,159,184,0.096) 0%,rgba(255,159,184,0.03) 46%,transparent 76%)"></i>
+      </div>
+      <div class="wash" style="background:linear-gradient(135deg,rgba(143,123,255,0.036) 0%,rgba(95,212,230,0.03) 55%,rgba(255,159,184,0.024) 100%),radial-gradient(110vmax 110vmax at 4% 0%,rgba(143,123,255,0.09) 0%,transparent 70%),radial-gradient(105vmax 105vmax at 100% 4%,rgba(95,212,230,0.072) 0%,transparent 70%),radial-gradient(110vmax 110vmax at 100% 100%,rgba(255,159,184,0.06) 0%,transparent 70%),radial-gradient(105vmax 105vmax at 0% 100%,rgba(143,123,255,0.066) 0%,transparent 70%),radial-gradient(120vmax 120vmax at 50% 50%,rgba(95,212,230,0.048) 0%,transparent 72%)"></div>
+      <div class="grid" style="background-image:linear-gradient(to right,rgba(255,255,255,0.016) 1px,transparent 1px),linear-gradient(to bottom,rgba(255,255,255,0.016) 1px,transparent 1px)"></div>
+      <div class="ui dark">
+        <aside></aside>
+        <main>
+          <div class="line w60"></div>
+          <div class="line w90"></div>
+          <div class="line w75"></div>
+          <div class="card"></div>
+        </main>
+      </div>
+    </div>
+  </figure>
+  
+  <figure class="panel">
+    <figcaption>浅色主题 · 默认外观</figcaption>
+    <div class="stage" style="width:420px;height:300px">
+      <div class="base light"></div>
+      <div class="orbs" style="opacity:0.34124999999999994">
+        <i class="orb" style="background:radial-gradient(circle at 50% 50%,rgba(161,144,255,0.11249999999999999) 0%,rgba(161,144,255,0.036) 42%,transparent 72%)"></i><i class="orb" style="background:radial-gradient(circle at 50% 50%,rgba(121,219,234,0.09449999999999999) 0%,rgba(121,219,234,0.029249999999999998) 44%,transparent 74%)"></i><i class="orb" style="background:radial-gradient(circle at 50% 50%,rgba(255,174,195,0.072) 0%,rgba(255,174,195,0.0225) 46%,transparent 76%)"></i>
+      </div>
+      <div class="wash" style="background:linear-gradient(135deg,rgba(161,144,255,0.026999999999999996) 0%,rgba(121,219,234,0.0225) 55%,rgba(255,174,195,0.018) 100%),radial-gradient(110vmax 110vmax at 4% 0%,rgba(161,144,255,0.06749999999999999) 0%,transparent 70%),radial-gradient(105vmax 105vmax at 100% 4%,rgba(121,219,234,0.05399999999999999) 0%,transparent 70%),radial-gradient(110vmax 110vmax at 100% 100%,rgba(255,174,195,0.045) 0%,transparent 70%),radial-gradient(105vmax 105vmax at 0% 100%,rgba(161,144,255,0.049499999999999995) 0%,transparent 70%),radial-gradient(120vmax 120vmax at 50% 50%,rgba(121,219,234,0.036) 0%,transparent 72%)"></div>
+      <div class="grid" style="background-image:linear-gradient(to right,rgba(64,55,115,0.010000000000000002) 1px,transparent 1px),linear-gradient(to bottom,rgba(64,55,115,0.010000000000000002) 1px,transparent 1px)"></div>
+      <div class="ui light">
+        <aside></aside>
+        <main>
+          <div class="line w60"></div>
+          <div class="line w90"></div>
+          <div class="line w75"></div>
+          <div class="card"></div>
+        </main>
+      </div>
+    </div>
+  </figure>
+</div>
+</body>
+</html>

@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Liquid Glass Particle Field",
+    "description": "Paints a click-through liquid-glass layer across the Web UI — soft colour pools, three drifting light orbs, the 56px grid and a pointer-tracked highlight — and covers the grid nodes with a pointer-stirred particle lattice using distance-decayed push, spring return, damping and sleep-when-still. A Settings page tunes every glass and particle parameter live, and shell surfaces can be made translucent through the supported theme token override API."
+  }
+}

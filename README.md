@@ -5,8 +5,8 @@
 > **Settings → 液态玻璃**.
 
 [![DeepSeek Harness](https://img.shields.io/badge/DeepSeek%20Harness-plugin-4d6bfe)](https://github.com/deepseek-ai)
-[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](#license)
-[![Tests](https://img.shields.io/badge/tests-7%20suites%20passing-brightgreen)](tests)
+[![License: Unlicense](https://img.shields.io/badge/License-Unlicense-blue.svg)](#license)
+[![Tests](https://img.shields.io/badge/tests-8%20suites%20passing-brightgreen)](tests)
 
 ---
 
@@ -115,7 +115,22 @@ token 覆盖层、样式表、图层、事件监听全部自动还原；宿主�
 表面不透明度 = 1 - surface        例如 surface 0.4 → token alpha 0.6
 ```
 
-覆盖 5 个 token：`--dsw-alias-bg-base`、`-bg-layer-1`、`-bg-layer-2`、`-bg-overlay`、`--dsw-specific-sidebar-fill`。
+覆盖 7 个 token：
+
+| token | 作用区域 |
+|---|---|
+| `--dsw-alias-bg-base` | 应用底色、右侧栏内容区（`tabHost`） |
+| `--dsw-alias-bg-layer-1` | 主要抬升表面、面板 |
+| `--dsw-alias-bg-layer-2` | 嵌套次级表面 |
+| `--dsw-alias-bg-layer-3` | 输入框、标签、指示器 |
+| `--dsw-alias-bg-overlay` | 浮层与 popover |
+| `--dsw-alias-bg-module-platform` | **右侧栏标签栏**、模块平台条 |
+| `--dsw-alias-bg-document-preview` | 文档预览画布 |
+
+遮罩（`bg-mask-*`）、骨架屏（`bg-skeleton`）、选区（`bg-document-selection`、`bg-multi-select`）**刻意不覆盖** —— 它们承担可读性或状态语义，淡化会损害界面而不是统一它。
+
+`--dsw-specific-sidebar-fill`（侧栏列与标题栏行底色）由下面的「标题栏同步」单独管理。
+
 色值从活动主题的**实时计算样式**读取，只改 alpha，所以深浅主题都正确。`surface = 0` 时不安装任何覆盖层。
 
 ## 工作原理
@@ -158,10 +173,36 @@ token 覆盖层、样式表、图层、事件监听全部自动还原；宿主�
 
 ### 性能
 
-- 图层是纯 CSS 渐变 + 一个 `canvas`，指针停下 3 帧后 rAF 完全停止
-- 表面 token 重建合并到每帧一次，且值未变化时跳过（拖动滑杆不会反复重建）
-- 高密度点阵自动降低透明度分档
-- 尊重 `prefers-reduced-motion`：光球停止、粒子归位不启动
+图层是纯 CSS 渐变 + 一个 `canvas`，指针停下 3 帧后 rAF 完全停止。热点路径做过这些处理：
+
+| 项 | 做法 | 实测 |
+|---|---|---|
+| 指针追光 | 原先改 `--mx/--my` 会让整屏径向渐变重绘。现在光晕是**固定尺寸图层 + `transform` 位移**，由合成器完成，事件也合并到每帧一次 | 移动时**零像素重绘**；同帧 100 次事件只写 1 次 transform |
+| 帧耗时 | 上述各项合并后的实测 | p95 **0.72ms**（默认密度）、3.47ms（8×） |
+| 粒子绘制 | 物理与透明度分档合并为一次遍历；绘制用计数排序分桶，每点只画一次 | 默认密度 0.38ms/帧，8× 密度 1.68ms/帧 |
+| 合成层隔离 | canvas 与追光各自提升为独立合成层（`will-change:transform`），避免改画布时连带重绘光球与渐变 | — |
+| 配置变更 | 只在 `密度/尺寸/配色` 真正变化时才重建点阵，画布后备存储不重分配 | 拖动滑杆 30 次：重分配 30 次 → **0 次**，耗时 90ms → 34ms |
+| 内存 | 点阵用 `Float32Array` / `Uint8Array` 平铺存储，不再为每个点建对象 | 8× 密度：ArrayBuffer **1.0MB**，堆增量 **0.14MB** |
+| 极端窗口 | 点数上限 32,000、画布像素上限 8M；4K + 8× 会按比例抽稀而不是卡死 | 3840×2160 下 dpr 自动降到 1 |
+| 表面 token | 重建合并到每帧一次，值未变化时跳过 | 拖动「表面透明度」不卡顿 |
+| 高密度 | 密度 ≥ 6× 时透明度分档 8 → 4 | 减少绘制批次 |
+| 降载 | 尊重 `prefers-reduced-motion`：光球停止、粒子归位不启动 | — |
+
+### 覆盖范围
+
+玻璃层挂在 `document.body` 上，`position: fixed; inset: 0`，`z-index: 2147481000`；
+宿主前端样式表里最高的 `z-index` 是 1100。因此图层**始终覆盖整个视口**，包括：
+
+- 左侧导航栏、中间对话区、**右侧侧边栏**（`dsh-client-ui-sidebar-right`）的任意页签
+- 右侧栏内嵌 **iframe** 的内容（浏览器、终端、文档预览）：iframe 是独立文档树，
+  插件的 CSS 进不去，但图层 z-index 更高，仍然**叠加在 iframe 之上**并为整屏染色
+
+两个平台层面的例外：
+
+| 界面 | 机制 | 结果 |
+|---|---|---|
+| `showModal()` 打开的对话框（如 Excel 预览） | top layer 无视 `z-index` | 盖住图层 |
+| iframe **内部**的样式 | 独立文档树，不继承宿主 CSS 变量 | `表面透明度` 对其无效 |
 
 ## 已知边界
 
@@ -195,7 +236,7 @@ glass-liquid/
 ├── icon.svg
 ├── preview/            # 用线上同一份 CSS 渲染的静态对照页
 ├── docs/               # README 截图
-└── tests/              # 7 套无浏览器测试（Node 直跑）
+└── tests/              # 8 套无浏览器测试（Node 直跑）
 ```
 
 ### 测试
@@ -215,6 +256,7 @@ npm test          # 或 node tests/run.mjs
 | `reset-on-disable.mjs` | 禁用后忘记参数、重新启用回到默认 |
 | `theme-adapt.mjs` | 深/浅主题的提亮、网格反转、点压暗 |
 | `startup-race.mjs` | 0×0 尺寸下的重试与 layout 触发 |
+| `perf-regressions.mjs` | 指针事件合并、配置变更不重分配画布、类型化数组与上限 |
 
 ### 实现约束
 
@@ -226,4 +268,4 @@ npm test          # 或 node tests/run.mjs
 
 ## License
 
-[MIT](LICENSE)
+[Unlicense](LICENSE)
